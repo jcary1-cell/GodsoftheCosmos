@@ -348,6 +348,7 @@
   };
   G.killEnemy = e => {
     if (e.dead) return;
+    if (G.UI.kill) G.UI.kill(e);
     e.dead = true; e.hp = 0;
     const C = G.S.combat; C.kills++; G.S.stats.kills++;
     G.UI.log(`${e.n} is destroyed.`);
@@ -465,6 +466,7 @@
     const cost = P.freeNext && !isHaz ? 0 : G.cardCost(card);
     if (!isHaz && P.freeNext) P.freeNext = false;
     P.energy -= cost;
+    if (G.UI.cast) G.UI.cast(uid, d, C.active);
     P.hand.splice(idx, 1);
     const target = targetI !== undefined ? C.enemies[targetI] : null;
     if (isHaz) {
@@ -478,12 +480,14 @@
       const branch = r.val <= 3 ? 'p' : 's';
       const fear = G.inHand('fear') > 0 && r.val < 3;
       await G.UI.showRoll(r, d, branch, fear);
+      if (G.UI.strike) await G.UI.strike(d, fear ? [] : d[branch], target, C.active, { miss: fear, branch });
       if (fear) { G.UI.log(`${d.n}: rolled ${r.val}. Fear Factor — the shot goes wide.`); G.UI.float(fp(C.active), 'Miss — Fear Factor', 'status'); }
       else {
         G.UI.log(`${d.n}: rolled ${r.val} → ${branch === 'p' ? 'primary' : d.sn}.`);
         G.runOps(G.upOps(d[branch], card.up), { branch, target, pi: C.active });
       }
     } else {
+      if (G.UI.strike) await G.UI.strike(d, d.fx, target, C.active, {});
       G.runOps(G.upOps(d.fx, card.up), { target, pi: C.active });
       G.UI.log(`${d.n} played.`);
     }
@@ -496,7 +500,7 @@
     const C = G.S.combat;
     G.UI.render(); G.save();
     if (!G.alive().length) return G.defeat();
-    if (!G.living().length && !C.over) { C.over = true; setTimeout(() => G.victory(), 700); return; }
+    if (!G.living().length && !C.over) { C.over = true; setTimeout(() => G.victory(), G.fast ? 600 : 1150); return; }
     // the active player went down on their own turn (recoil, spores…) — pass the turn on
     if (C.ps[C.active].down && !G.busy) G.endTurn();
   };
@@ -602,7 +606,7 @@
       G.setIntent(e);
     }
     G.UI.render();
-    if (!G.living().length && !C.over) { C.over = true; setTimeout(() => G.victory(), 600); }
+    if (!G.living().length && !C.over) { C.over = true; setTimeout(() => G.victory(), G.fast ? 600 : 1150); }
   };
 
   G.doMove = async (e, m) => {
@@ -657,6 +661,7 @@
           const r = d6();
           if (r <= 3) { G.UI.float(fp(victims[0]), `Blind d6: ${r} — miss`, 'buff'); continue; }
         }
+        if (G.UI.lunge) await G.UI.lunge(e, victims, m, k);
         victims.forEach(v => G.hurtPlayer(v, n, { enemy: e, special: m.special }));
         G.UI.render();
         if (hits > 1) await sleep(180);

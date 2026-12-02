@@ -233,6 +233,11 @@
     else { root.style.setProperty('--a', '#e8c27a'); root.style.setProperty('--b', '#1a1230'); root.style.setProperty('--glow', 'rgba(160,120,255,.3)'); }
     app.innerHTML = ({ title: renderTitle, patron: renderPatron, sanctum: renderSanctum, expedition: renderExpedition, combat: renderCombat })[U.screen]();
     app.dataset.screen = U.screen;
+    if (window.Music) {
+      const C = S && S.combat, inRealm = S && S.exp && (U.screen === 'combat' || U.screen === 'expedition');
+      Music.place(app.querySelector('.music-slot'));
+      Music.set(inRealm ? 'realm' + S.exp.b : 'sanctum', C && U.screen === 'combat' ? (C.kind === 'boss' ? 'boss' : 'fight') : 'calm');
+    }
     if (U.screen === 'combat') {
       U.newUids.clear();
       const cl = $('#clog-list'); if (cl) cl.scrollTop = 1e6;
@@ -445,6 +450,7 @@
         <div class="gloss">${Object.values(G.STATUS).map(s => `<div><b>${s.n}</b><span>${s.d}</span></div>`).join('')}</div>
         <div class="codex-foot">
           <label class="toggle"><input type="checkbox" data-act="fast" ${G.fast ? 'checked' : ''}> Fast animations</label>
+          <label class="toggle vol">Music <input type="range" min="0" max="1" step="0.05" value="${window.Music ? Music.vol : .5}" oninput="Music.volume(+this.value)"></label>
           <button class="btn sm ghost danger" data-act="abandon">Abandon this Ascent</button>
         </div>
       </article></div>`;
@@ -579,7 +585,7 @@
 
     const ships = C.ps.map((P, i) => {
       const pat = G.patronOf(i), on = i === A;
-      return `<div class="ship-panel ${co ? 'compact' : ''} ${on && co ? 'active' : ''} ${P.down ? 'is-down' : ''}" style="--pc:${pat.color}">
+      return `<div data-pi="${i}" class="ship-panel ${co ? 'compact' : ''} ${on && co ? 'active' : ''} ${P.down ? 'is-down' : ''}" style="--pc:${pat.color}">
         <div class="sp-top"><div class="sp-art" style="background-image:url(${ART(pat.art)})" data-tip="<b>${pat.passive}</b> — ${esc(pat.pd)}"></div>
           <div class="sp-info"><small>${co ? `P${i + 1} · ` : ''}${pat.n} · ${P.down ? '<em class="downed">Down</em>' : on && co ? '<em>Acting</em>' : pat.passive}</small>${hullBar(i, P.shield, P.down)}</div></div>
         <div class="sp-status">${statusChips(P.st) || (co ? '' : '<span class="muted small">No effects</span>')}${co && !on && !P.down ? `<span class="muted small pile-mini">${P.hand.length ? P.hand.length + ' in hand · ' : ''}${P.draw.length} draw</span>` : ''}</div>
@@ -597,7 +603,7 @@
       <header class="cb-top">
         <div class="ex-name"><small>${B.n} · ${C.kind === 'boss' ? 'Guardian battle' : C.kind === 'elite' ? 'Elite encounter' : 'Encounter'}</small><b>Turn ${C.turn}${co ? ` · <span class="who-now">${pFace(A, 'sm')}${esc(pName(A))}</span>` : ''}</b></div>
         <div class="cb-help">${U.targeting ? 'Choose a target <kbd>Esc</kbd> to cancel' : 'Click a card to play it · <kbd>E</kbd> ends your turn'}</div>
-        <div class="cb-tools"><button class="btn sm ghost" data-act="pile" data-k="draw">Draw · ${AP.draw.length}</button><button class="btn sm ghost" data-act="pile" data-k="discard">Discard · ${AP.discard.length}</button>${AP.exhaust.length ? `<button class="btn sm ghost" data-act="pile" data-k="exhaust">Exhausted · ${AP.exhaust.length}</button>` : ''}</div>
+        <div class="cb-tools"><span class="music-slot"></span><button class="btn sm ghost" data-act="pile" data-k="draw">Draw · ${AP.draw.length}</button><button class="btn sm ghost" data-act="pile" data-k="discard">Discard · ${AP.discard.length}</button>${AP.exhaust.length ? `<button class="btn sm ghost" data-act="pile" data-k="exhaust">Exhausted · ${AP.exhaust.length}</button>` : ''}</div>
       </header>
       <div class="arena"><div class="enemies n${C.enemies.length}">${enemies}</div></div>
       <div class="tableau">

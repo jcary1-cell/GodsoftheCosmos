@@ -571,7 +571,7 @@ kbd { font-family: var(--ui); font-size: 11px; padding: 1px 6px; border: 1px sol
 .d20 span { font-family: var(--display); font-weight: 900; font-size: 44px; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.6); }
 .d20.tumbling { animation: tumble .14s linear infinite; }
 .d20.landed { animation: land .45s var(--ease); }
-.dice-ov.d20 .rr-out { text-transform: none; letter-spacing: 0; font-family: var(--ui); font-size: 16px; color: var(--pearl); max-width: 320px; }
+.dice-ov.d20ov .rr-out { text-transform: none; letter-spacing: 0; font-family: var(--ui); font-size: 16px; color: var(--pearl); max-width: 320px; }
 
 /* ---------- toasts ---------- */
 #toasts { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); z-index: 160; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
@@ -766,3 +766,98 @@ kbd { font-family: var(--ui); font-size: 11px; padding: 1px 6px; border: 1px sol
 .player-switch button.on small { color: var(--pc); }
 .chips { display: flex; gap: 8px; }
 .codex-cols .wide { grid-column: 1 / -1; }
+
+/* ============ MUSIC ============ */
+.music-btn { position: fixed; left: 18px; bottom: 16px; z-index: 150; display: inline-flex; align-items: center; gap: 9px; padding: 7px 12px 7px 10px; background: rgba(10,8,18,.72); backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 999px; color: var(--mute); font: 500 10.5px/1 var(--display, sans-serif); letter-spacing: .18em; text-transform: uppercase; cursor: pointer; opacity: .55; transition: opacity .3s, border-color .3s, color .3s; }
+.music-btn:hover { opacity: 1; border-color: var(--line2); color: var(--gold2); }
+.mb-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+.mb-bars i { width: 2px; height: 100%; background: var(--gold); border-radius: 1px; transform-origin: bottom; animation: mbar 1.6s ease-in-out infinite; }
+.mb-bars i:nth-child(2) { animation-delay: -.4s; animation-duration: 1.9s; }
+.mb-bars i:nth-child(3) { animation-delay: -.9s; animation-duration: 1.4s; }
+.mb-bars i:nth-child(4) { animation-delay: -1.2s; animation-duration: 2.2s; }
+@keyframes mbar { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+.music-btn.off .mb-bars i { animation: none; transform: scaleY(.18); background: var(--dim); }
+.music-btn.off .mb-lbl { text-decoration: line-through; text-decoration-color: var(--dim); }
+.toggle.vol input { width: 110px; height: auto; }
+@media (max-width: 640px) { .music-btn .mb-lbl { display: none; } .music-btn { padding: 8px; } }
+.music-btn.docked { position: static; opacity: .8; padding: 7px 11px; border-radius: 3px; background: transparent; }
+.music-btn.docked .mb-lbl { display: none; }
+.music-slot { display: contents; }
+
+/* ============ FX LAYER ============ */
+#fx { position: fixed; inset: 0; z-index: 130; pointer-events: none; overflow: hidden; }
+.fx-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#fx > div { position: fixed; pointer-events: none; }
+.fx-spark { width: 2.5px; border-radius: 2px; }
+.fx-flash, .fx-nova { border-radius: 50%; mix-blend-mode: screen; }
+.fx-nova { width: 560px; height: 560px; }
+.fx-ring { border-radius: 50%; border: 2px solid; }
+.fx-mote { border-radius: 50%; }
+.fx-orb { left: 0; top: 0; border-radius: 50%; mix-blend-mode: screen; }
+.fx-vortex { width: 170px; height: 170px; border-radius: 50%; border: 3px dashed; }
+.fx-hit { border-radius: 8px; mix-blend-mode: screen; }
+.fx-tint { inset: 0; mix-blend-mode: screen; }
+.fx-vig { inset: 0; box-shadow: inset 0 0 160px 40px rgba(255,30,70,.55), inset 0 0 40px rgba(255,30,70,.4); }
+.fx-claw { border-radius: 4px; mix-blend-mode: screen; }
+#fx > .fx-card { position: fixed; margin: 0; transform-origin: 50% 50%; box-shadow: 0 50px 90px -24px #000, 0 0 70px -10px var(--fc); }
+.fx-shatter { perspective: 900px; }
+.fx-shard { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; aspect-ratio: auto !important; margin: 0; backface-visibility: hidden; will-change: transform; }
+.fx-shield { border-radius: 12px; border: 1.5px solid rgba(159,216,255,.9); box-shadow: 0 0 30px rgba(120,190,255,.7), inset 0 0 30px rgba(120,190,255,.45);
+  background: linear-gradient(110deg, transparent 30%, rgba(190,230,255,.35) 50%, transparent 70%) 0 0 / 200% 100%,
+    repeating-linear-gradient(60deg, rgba(159,216,255,.13) 0 1px, transparent 1px 14px), repeating-linear-gradient(-60deg, rgba(159,216,255,.13) 0 1px, transparent 1px 14px); }
+
+/* cinematic band for guardian specials */
+.fx-band { left: 0; right: 0; top: 40%; padding: 22px 0 26px; display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center;
+  background: linear-gradient(90deg, transparent, rgba(12,4,8,.9) 16%, rgba(12,4,8,.9) 84%, transparent);
+  border-top: 1px solid rgba(255,170,80,.45); border-bottom: 1px solid rgba(255,170,80,.45); box-shadow: 0 0 90px -10px rgba(255,120,60,.5); }
+.fx-band small { font: 600 11px var(--ui); letter-spacing: .42em; text-transform: uppercase; color: #ffb27a; }
+.fx-band b { font-family: var(--display); font-weight: 900; font-size: clamp(30px, 4.6vw, 66px); letter-spacing: .08em; text-transform: uppercase; color: #fff3df;
+  text-shadow: 0 1px 0 #f0a060, 0 2px 0 #c86a2c, 0 3px 0 #a24e1c, 0 4px 0 #7a3410, 0 12px 30px rgba(0,0,0,.85), 0 0 40px rgba(255,140,60,.8); }
+
+/* extruded damage numbers */
+.fx-num { font-family: var(--display); font-weight: 900; line-height: 1; white-space: nowrap; letter-spacing: -.02em; }
+.fx-num.hit { color: #fff4f6; text-shadow: 0 1px 0 #ffc2cd, 0 2px 0 #ff8da2, 0 3px 0 #ff5d7a, 0 4px 0 #e63e5f, 0 5px 0 #b72747, 0 6px 0 #861732, 0 14px 22px rgba(0,0,0,.7), 0 0 34px rgba(255,80,110,.7); }
+.fx-num.crit { color: #fffaf0; text-shadow: 0 1px 0 #ffe7a8, 0 2px 0 #ffd27a, 0 3px 0 #f5b445, 0 4px 0 #d9922a, 0 5px 0 #a8661a, 0 6px 0 #7a440f, 0 7px 0 #5a300a, 0 16px 26px rgba(0,0,0,.7), 0 0 44px rgba(255,190,80,.9); }
+.fx-num.hurt { color: #ffe9ec; text-shadow: 0 1px 0 #ff8a9a, 0 2px 0 #ff5068, 0 3px 0 #d92a46, 0 4px 0 #a3142f, 0 5px 0 #6e0a1e, 0 14px 22px rgba(0,0,0,.8), 0 0 34px rgba(255,40,70,.8); }
+
+/* 3D dice */
+.dice-ov.d3ov { gap: 56px; background: radial-gradient(45% 45% at 50% 50%, rgba(6,5,11,.84), rgba(6,5,11,.3)); }
+.d3-stage { position: relative; width: 230px; height: 230px; display: grid; place-items: center; perspective: 900px; perspective-origin: 50% 15%; transition: filter .4s; }
+.d3-shadow { position: absolute; left: 50%; bottom: 30px; width: 130px; height: 26px; margin-left: -65px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.9), transparent); filter: blur(3px); }
+.d3 { position: relative; width: var(--s); height: var(--s); transform-style: preserve-3d; transform: rotateX(-20deg) rotateY(26deg); }
+.d3-spin, .d3-orient { position: absolute; inset: 0; transform-style: preserve-3d; }
+.d6x { --s: 108px; --h: 54px; }
+.d3-face { position: absolute; inset: 0; backface-visibility: hidden; }
+.d3-face .die-face { border-radius: 18%; background: linear-gradient(145deg, #fffaf0, #eadcbc 55%, #cbb68c);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.55), inset 0 -10px 18px rgba(120,90,40,.28), inset 0 8px 14px rgba(255,255,255,.65); }
+.d3-core { position: absolute; inset: 3px; background: #c9b68c; }
+.d3-stage.hi { filter: drop-shadow(0 0 28px rgba(255,200,90,.85)); }
+.d3-stage.lo { filter: drop-shadow(0 0 22px rgba(130,190,255,.6)); }
+.d3-stage.fear, .d3-stage.bad { filter: drop-shadow(0 0 24px rgba(255,70,100,.75)); }
+.d3.landed.hi .d3-face .die-face { background: linear-gradient(145deg, #fff3cc, #f0c063 55%, #c98a2a); }
+.d3.landed.hi .d3-core { background: #d9a24a; }
+.d20x { width: 0; height: 0; transform: rotateX(-10deg) rotateY(14deg); }
+.d20-f { position: absolute; left: 0; top: 0; width: 100px; height: 100px; transform-origin: 0 0; clip-path: polygon(0 0, 100% 0, 0 100%); backface-visibility: hidden;
+  background: linear-gradient(135deg, hsl(262 72% calc(var(--l) + 12%)), hsl(266 62% var(--l)) 55%, hsl(274 56% calc(var(--l) - 8%))); }
+.d20-n { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; backface-visibility: hidden; }
+.d20-n span { position: absolute; transform: translate(-50%, -50%); font-family: var(--display); font-weight: 900; font-size: 19px; color: rgba(255,255,255,.9); text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.d3.landed.hi .d20-f.top { background: linear-gradient(135deg, #fff3cc, #f0c063 60%, #c98a2a); }
+.d3.landed.hi .d20-n.top span { color: #2a1606; text-shadow: none; }
+.d3.landed.bad .d20-f.top { background: linear-gradient(135deg, #ffb3c0, #e2405e 60%, #8a1a30); }
+
+/* depth: tilt, sheen, parallax, arena floor */
+.card.tilting, .e-card.tilting { transform: perspective(800px) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .12s ease-out, box-shadow .3s, filter .3s; }
+.e-card { transition: transform .45s var(--ease), box-shadow .3s; }
+.card.tilting .c-sheen { opacity: 1; mix-blend-mode: screen;
+  background: radial-gradient(55% 45% at var(--mx) var(--my), rgba(255,255,255,.24), transparent 70%), linear-gradient(115deg, transparent 30%, rgba(255,255,255,.08) 45%, transparent 55%); }
+.patron.tilting { transform: translateY(-8px) perspective(1200px) rotateX(calc(var(--rx) * .4)) rotateY(calc(var(--ry) * .4)); }
+.combat .cb-bg { translate: calc(var(--px, 0) * -26px) calc(var(--py, 0) * -16px); transition: translate .7s ease-out; }
+.combat .enemies { position: relative; z-index: 1; translate: calc(var(--px, 0) * 10px) calc(var(--py, 0) * 6px); transition: translate .7s ease-out; }
+.title-screen .triptych { translate: calc(var(--px, 0) * -18px) calc(var(--py, 0) * -10px); transition: translate .9s ease-out; }
+.combat .arena::after { content: ''; position: absolute; left: -15%; right: -15%; bottom: -2%; height: 55%; pointer-events: none; z-index: 0;
+  background: linear-gradient(to top, color-mix(in srgb, var(--a) 16%, transparent), transparent 75%),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 1px, transparent 1px 90px), repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 1px, transparent 1px 64px);
+  transform: perspective(420px) rotateX(64deg); transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(to top, #000 5%, transparent 85%); mask-image: linear-gradient(to top, #000 5%, transparent 85%); }
+.d3ov .roll-read { padding: 18px 24px 20px; background: linear-gradient(160deg, rgba(20,15,34,.92), rgba(8,6,14,.92)); border: 1px solid var(--line); border-radius: 4px; backdrop-filter: blur(10px); box-shadow: 0 30px 60px -20px #000; }
+.d3ov .rr-out.s { text-shadow: 0 0 18px rgba(232,194,122,.6); }
