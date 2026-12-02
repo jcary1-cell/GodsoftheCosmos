@@ -236,7 +236,7 @@
     if (window.Music) {
       const C = S && S.combat, inRealm = S && S.exp && (U.screen === 'combat' || U.screen === 'expedition');
       Music.place(app.querySelector('.music-slot'));
-      Music.set(inRealm ? 'realm' + S.exp.b : 'sanctum', C && U.screen === 'combat' ? (C.kind === 'boss' ? 'boss' : 'fight') : 'calm');
+      Music.set(inRealm ? 'realm' + S.exp.b : (U.screen === 'title' || U.screen === 'patron') ? 'title' : 'sanctum', C && U.screen === 'combat' ? (C.kind === 'boss' ? 'boss' : 'fight') : 'calm');
     }
     if (U.screen === 'combat') {
       U.newUids.clear();
