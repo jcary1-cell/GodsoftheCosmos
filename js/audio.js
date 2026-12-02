@@ -61,7 +61,7 @@
   const M = window.Music = { on: true, vol: 0.5, started: false, mood: 'title', mode: 'calm', key: 'title' };
   try { M.on = localStorage.getItem('gotc_music') !== '0'; const v = parseFloat(localStorage.getItem('gotc_vol')); if (v >= 0 && v <= 1) M.vol = v; } catch (e) {}
 
-  let ac, meter, master, bus, verb, delay, noise, sec = null, timer;
+  let ac, comp, sfxBus, sfxVerb, shaper, meter, master, bus, verb, delay, noise, sec = null, timer;
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
   const rnd = (a, b) => a + Math.random() * (b - a);
   const note = (md, deg, oct = 0) => { const sc = SCALES[md.scale], n = sc.length, o = Math.floor(deg / n); return md.root + sc[((deg % n) + n) % n] + 12 * (o + oct); };
@@ -74,18 +74,19 @@
   }
   function init() {
     ac = new (window.AudioContext || window.webkitAudioContext)();
-    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3; comp.connect(ac.destination);
+    comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.knee.value = 12; comp.connect(ac.destination);
     master = ac.createGain(); master.gain.value = 0; master.connect(comp);
-    meter = ac.createAnalyser(); meter.fftSize = 2048; master.connect(meter);
-    bus = ac.createGain(); bus.gain.value = .6; bus.connect(master);
+    meter = ac.createAnalyser(); meter.fftSize = 2048; comp.connect(meter);
+    bus = ac.createGain(); bus.gain.value = .9; bus.connect(master);
     verb = ac.createConvolver(); verb.buffer = impulse(5);
-    const wet = ac.createGain(); wet.gain.value = .85; verb.connect(wet); wet.connect(master);
+    const wet = ac.createGain(); wet.gain.value = 1; verb.connect(wet); wet.connect(master);
     delay = ac.createDelay(2); delay.delayTime.value = .42;
     const fb = ac.createGain(), dl = ac.createBiquadFilter(); fb.gain.value = .36; dl.type = 'lowpass'; dl.frequency.value = 2400;
     delay.connect(dl); dl.connect(fb); fb.connect(delay); dl.connect(verb); dl.connect(bus);
     noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     timer = setInterval(schedule, 50);
-    document.addEventListener('visibilitychange', () => { if (!ac) return; document.hidden ? ac.suspend() : (M.on && ac.resume()); });
+    document.addEventListener('visibilitychange', () => { if (!ac) return; document.hidden ? ac.suspend() : ac.resume(); });
+    initSfx();
   }
   // route a voice into the current section: dry, reverb and echo sends all pass the section's fader
   function out(node, dry, wet, echo = 0) {
@@ -206,7 +207,7 @@
     layers(md, t);
   }
 
-  const applyVol = (fade = 2) => { if (!ac) return; const t = ac.currentTime, v = M.on ? M.vol * .55 : 0; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(v, t + fade); };
+  const applyVol = (fade = 2) => { if (!ac) return; const t = ac.currentTime, v = M.on ? M.vol * 1.7 : 0; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(v, t + fade); };
   const keyOf = (mood, mode) => {
     const r = /^realm(\d)$/.exec(mood);
     if (r && mode === 'boss') return 'boss' + r[1];
@@ -214,10 +215,10 @@
     return MOODS[mood] ? mood : 'sanctum';
   };
 
+  const ensure = () => { if (!ac) init(); return ac.resume(); };
   M.start = () => {
     if (!M.on) return;
-    if (!ac) init();
-    ac.resume().then(() => { if (!M.started) { M.started = true; startSection(M.key); } applyVol(3); });
+    ensure().then(() => { if (!M.started) { M.started = true; startSection(M.key); } applyVol(3); });
   };
   M.set = (mood, mode = 'calm') => {
     M.mood = mood; M.mode = mode;
@@ -235,8 +236,81 @@
   };
   M.volume = v => { M.vol = v; try { localStorage.setItem('gotc_vol', String(v)); } catch (e) {} applyVol(.3); };
 
+  /* ================= SOUND EFFECTS =================
+     Synthesized one-shots on their own bus (not affected by the music fader or mute). */
+  const lastAt = {};
+  // per-sound trim so launches, hits and stingers sit at a similar loudness
+  const TRIM = { hit: .5, hurt: .55, nova: .65, special: .6, shatter: .7, landBad: .55, missile: 5, rattle: 6, whiff: 3, lunge: 2, beam: 1.5, warp: 1.7, starfall: 1.5, cast: 1.3 };
+  let trim = 1;
+  function initSfx() {
+    sfxBus = ac.createGain(); sfxBus.gain.value = SFX.vol * 1.3; sfxBus.connect(comp);
+    sfxVerb = ac.createConvolver(); sfxVerb.buffer = impulse(1.8);
+    const w = ac.createGain(); w.gain.value = .55; sfxVerb.connect(w); w.connect(sfxBus);
+    shaper = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; shaper[i] = Math.tanh(x * 4); }
+  }
+  function so(node, dry = 1, wet = .2) { dry *= trim; wet *= trim; const d = ac.createGain(); d.gain.value = dry; node.connect(d); d.connect(sfxBus); if (wet) { const g = ac.createGain(); g.gain.value = wet; node.connect(g); g.connect(sfxVerb); } }
+  const decay = (t, lvl, a, dur) => { const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lvl, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + dur); return g; };
+  function nz(t, dur, type, f0, f1, q, lvl, a = .005, wet = .2) {
+    const s = ac.createBufferSource(); s.buffer = noise; s.loop = true;
+    const f = ac.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = decay(t, lvl, a, dur); s.connect(f); f.connect(g); so(g, 1, wet); s.start(t, Math.random() * 1.5); s.stop(t + dur + .05); return g;
+  }
+  function tone(t, dur, type, f0, f1, lvl, a = .005, wet = .2, det = 0) {
+    const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur); o.detune.value = det;
+    const g = decay(t, lvl, a, dur); o.connect(g); so(g, 1, wet); o.start(t); o.stop(t + dur + .05); return o;
+  }
+  const chime = (t, notes, gap, lvl, dur = 1.2) => notes.forEach((m, i) => { const tt = t + i * gap; tone(tt, dur, 'sine', hz(m), hz(m), lvl, .004, .6); tone(tt, dur * .4, 'sine', hz(m) * 2.76, hz(m) * 2.76, lvl * .18, .004, .6); });
+  function crunch(t, dur, f0, f1, lvl) {
+    const o = ac.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * .6);
+    const ws = ac.createWaveShaper(); ws.curve = shaper; const g = ac.createGain(); g.gain.setValueAtTime(lvl, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(ws); ws.connect(g); so(g, 1, .15); o.start(t); o.stop(t + dur + .05);
+  }
+  const SND = {
+    click(t) { tone(t, .05, 'triangle', 1700, 1100, .04, .002, .05); },
+    draw(t) { nz(t, .09, 'highpass', 2500, 5200, .7, .07, .003, .05); },
+    cast(t, type) { nz(t, .35, 'bandpass', 500, 2600, 1.4, .14, .06, .3); const b = { weapon: 76, tactic: 81, hazard: 69, loot: 84, divine: 88 }[type] || 79; chime(t + .05, [b, b + 7], .06, .03, .8); },
+    rattle(t) { for (let i = 0; i < 5; i++) nz(t + i * .045 + Math.random() * .02, .035, 'bandpass', 2600 + Math.random() * 1500, 1800, 3, .045, .002, .1); },
+    clack(t, v = 1) { nz(t, .06, 'bandpass', 1800 + Math.random() * 900, 900, 2.5, .22 * v, .001, .15); tone(t, .08, 'sine', 380 + Math.random() * 60, 200, .12 * v, .001, .05); },
+    landHi(t) { chime(t, [79, 83, 86, 91], .07, .06, 1.6); nz(t, .5, 'highpass', 5000, 9000, .5, .025, .01, .6); },
+    landLo(t) { chime(t, [74, 81], .09, .045, 1.2); },
+    landBad(t) { [50, 51, 56].forEach(m => tone(t, 1.4, 'sawtooth', hz(m), hz(m) * .97, .04, .01, .5)); crunch(t, .6, 90, 40, .22); },
+    beam(t) { tone(t, .28, 'sawtooth', 1900, 160, .08, .002, .2); tone(t, .22, 'square', 1200, 110, .035, .002, .1, 15); nz(t, .25, 'bandpass', 4000, 800, 1, .06, .002); },
+    missile(t) { for (let k = 0; k < 3; k++) nz(t + k * .075, .45, 'bandpass', 600, 2400, 2, .08, .05, .2); },
+    bolt(t) { const g = nz(t, .3, 'highpass', 2500, 1500, .7, .14, .002, .2); const l = ac.createOscillator(); l.type = 'square'; l.frequency.value = 38; const lg = ac.createGain(); lg.gain.value = .09; l.connect(lg); lg.connect(g.gain); l.start(t); l.stop(t + .32); tone(t, .25, 'sawtooth', 90, 70, .06, .002, .1); },
+    orb(t) { const o = tone(t, .45, 'sine', 220, 620, .09, .04, .3); const v = ac.createOscillator(); v.frequency.value = 14; const vg = ac.createGain(); vg.gain.value = 30; v.connect(vg); vg.connect(o.frequency); v.start(t); v.stop(t + .5); nz(t, .45, 'bandpass', 400, 1600, 2, .045, .05); },
+    vortex(t) { tone(t, .8, 'sine', 900, 60, .09, .05, .4); nz(t, .8, 'bandpass', 2000, 200, 3, .07, .1, .4); },
+    warp(t) { for (let k = 0; k < 3; k++) tone(t + k * .04, .16, 'sine', 400, 2600, .05, .002, .2); },
+    starfall(t) { nz(t, .35, 'bandpass', 5000, 500, 4, .11, .02, .3); tone(t, .35, 'sine', 2400, 300, .045, .01, .3); },
+    nova(t) { crunch(t, 1.2, 120, 30, .45); nz(t, 1.6, 'lowpass', 3000, 120, .7, .26, .005, .6); chime(t + .02, [62, 69, 74, 81], .02, .035, 2); },
+    whiff(t) { nz(t, .3, 'bandpass', 1500, 400, 1.5, .09, .03, .1); },
+    hit(t, n = 3) { const k = Math.min(1, .45 + n / 14); crunch(t, .3 + k * .2, 150, 45, .32 * k + .12); nz(t, .12 + k * .1, 'bandpass', 1800, 600, 1.2, .18 * k + .07, .001, .15); if (n >= 10) chime(t, [93, 98], .03, .035, .7); },
+    hurt(t, n = 5) { const k = Math.min(1, .5 + n / 16); crunch(t, .5, 110, 35, .4 * k + .1); nz(t, .35, 'lowpass', 2500, 300, 1, .22 * k, .001, .2); tone(t, .18, 'square', 220, 140, .025, .002, .05); },
+    clank(t) { const c = ac.createOscillator(), m = ac.createOscillator(), mg = ac.createGain(); c.frequency.value = 520; m.frequency.value = 520 * 2.41; mg.gain.setValueAtTime(800, t); mg.gain.exponentialRampToValueAtTime(1, t + .4); m.connect(mg); mg.connect(c.frequency);
+      const g = decay(t, .07, .002, .45); c.connect(g); so(g, 1, .3); c.start(t); m.start(t); c.stop(t + .5); m.stop(t + .5); },
+    shield(t) { chime(t, [76, 83, 88], .045, .04, .9); nz(t, .5, 'bandpass', 1500, 6000, 1.5, .05, .05, .4); },
+    heal(t) { chime(t, [72, 76, 79, 84], .08, .04, 1.3); },
+    buff(t) { chime(t, [84, 91], .05, .035, .8); },
+    status(t) { tone(t, .4, 'triangle', 520, 300, .05, .005, .3); },
+    lunge(t, big) { nz(t, .3, 'bandpass', 2200, 500, 1.4, big ? .16 : .11, .08, .1); tone(t, .35, 'sawtooth', big ? 75 : 95, 55, big ? .07 : .045, .03, .1); },
+    special(t) { nz(t, .6, 'lowpass', 200, 3000, 1, .09, .5, .4); crunch(t + .55, 1.1, 80, 32, .4); [38, 45, 50].forEach(m => tone(t + .55, 1.6, 'sawtooth', hz(m), hz(m) * .985, .045, .02, .5)); },
+    shatter(t, boss) { nz(t, .7, 'highpass', 3000, 7000, .5, .14, .001, .4); for (let i = 0; i < 9; i++) { const f = 1800 + Math.random() * 4200; tone(t + Math.random() * .25, .3 + Math.random() * .3, 'sine', f, f * .98, .022, .001, .5); } crunch(t, .5, 120, 40, boss ? .55 : .28); if (boss) nz(t, 2, 'lowpass', 2000, 80, .7, .26, .005, .7); },
+    victory(t) { chime(t, [67, 71, 74, 79, 83, 86], .09, .055, 1.8); },
+    defeat(t) { [62, 58, 55, 50].forEach((m, i) => tone(t + i * .28, 1.2, 'triangle', hz(m), hz(m), .055, .02, .6)); },
+    turn(t) { tone(t, 1.2, 'sine', hz(57), hz(57), .05, .01, .6); tone(t, 1.2, 'sine', hz(64), hz(64), .035, .01, .6); },
+  };
+  const SFX = window.SFX = {
+    vol: .6,
+    play(name, arg) {
+      if (!ac || ac.state !== 'running' || !sfxBus || SFX.vol <= 0 || !SND[name]) return;
+      const now = performance.now(); if (lastAt[name] && now - lastAt[name] < 35) return; lastAt[name] = now;
+      trim = TRIM[name] || 1; SND[name](ac.currentTime + .005, arg); trim = 1;
+    },
+    volume(v) { SFX.vol = v; try { localStorage.setItem('gotc_sfx', String(v)); } catch (e) {} if (sfxBus) sfxBus.gain.setTargetAtTime(v * 1.3, ac.currentTime, .05); },
+  };
+  try { const v = parseFloat(localStorage.getItem('gotc_sfx')); if (v >= 0 && v <= 1) SFX.vol = v; } catch (e) {}
+
   // browsers only allow audio after a gesture
-  const kick = () => { M.start(); if (M.started || !M.on) { removeEventListener('pointerdown', kick); removeEventListener('keydown', kick); } };
+  const kick = () => { ensure().then(() => { if (M.on) M.start(); removeEventListener('pointerdown', kick); removeEventListener('keydown', kick); }); };
   addEventListener('pointerdown', kick); addEventListener('keydown', kick);
 
   // floating sound control

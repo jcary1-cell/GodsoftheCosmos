@@ -36,6 +36,8 @@
     norm: a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
   };
 
+  const sfx = (n, a) => window.SFX && SFX.play(n, a);
+
   /* ---------- primitives ---------- */
   function sparks(x, y, color, n = 12, dist = 90, len = 22) {
     for (let k = 0; k < n; k++) {
@@ -197,6 +199,7 @@
     c.style.setProperty('--cw', w + 'px');
     Object.assign(c.style, { left: sx - w / 2 + 'px', top: sy - h / 2 + 'px' });
     layer.appendChild(c);
+    sfx('cast', d.t);
     const roll = G.isRoll(d), wide = innerWidth > 1000;
     const tx = roll && wide ? innerWidth / 2 - 400 : innerWidth / 2, ty = roll && !wide ? innerHeight * .2 : innerHeight * .46;
     const rot = parseFloat(slot.style.getPropertyValue('--r')) || 0, dx = tx - sx, dy = ty - sy;
@@ -225,7 +228,7 @@
     ops = ops || [];
     const dmg = ops.filter(x => x.op === 'dmg');
     if (o.miss) {
-      endCast(false, col);
+      endCast(false, col); sfx('whiff');
       await new Promise(r => FX.orb(src, { x: src.x + rnd(-260, 260), y: -80 }, col, r, { size: 24, dur: 420 }));
       return;
     }
@@ -246,6 +249,7 @@
     if (!pts.length) return;
     burst(src.x, src.y, col, 110, false);
     const big = dmg.some(x => x.n * (x.x || 1) >= 9);
+    sfx(style === 'mote' ? 'orb' : style);
     if (style === 'nova') {
       const m = { x: pts.reduce((s, p) => s + p.x, 0) / pts.length, y: pts.reduce((s, p) => s + p.y, 0) / pts.length };
       await new Promise(r => FX.orb(src, m, col, r, { size: 46, dur: 480 }));
@@ -268,7 +272,7 @@
     const band = div('fx-band'); band.innerHTML = `<small>${e ? esc(e.n) : ''}</small><b>${esc(name)}</b>`;
     play(band, [{ opacity: 0, transform: 'translateY(-50%) scaleY(0)' }, { opacity: 1, transform: 'translateY(-50%) scaleY(1)', offset: .14 },
                 { opacity: 1, transform: 'translateY(-50%) scaleY(1)', offset: .78 }, { opacity: 0, transform: 'translateY(-50%) scaleY(.4)' }], 1150);
-    screenTint('rgba(255,110,60,.16)', 700); quake(5, 260);
+    screenTint('rgba(255,110,60,.16)', 700); quake(5, 260); sfx('special');
   };
   function claw(p, col, big) {
     const b = p.r, w = Math.min(b.width * .8, 220);
@@ -285,6 +289,7 @@
     const col = m.special ? '#ffab4a' : '#ff4d6d';
     el.animate([{ transform: 'none' }, { transform: 'translateY(-18px) scale(.96) rotate(-1.5deg)', offset: quick ? .2 : .38 },
                 { transform: 'translateY(58px) scale(1.12) rotate(1deg)', offset: .62 }, { transform: 'none' }], { duration: T(dur), easing: 'cubic-bezier(.3,.6,.2,1)' });
+    sfx('lunge', !!m.special);
     await wait(dur * .48);
     victims.forEach(v => {
       const box = shipBox(v); if (!box) return; const b = ctr(box);
@@ -312,6 +317,7 @@
                 { duration: T(rnd(850, 1200)), easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' });
     });
     card.style.visibility = 'hidden';
+    sfx('shatter', !!e.boss);
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2, col = e.boss ? '#ff4d6d' : '#ffd28a';
     burst(cx, cy, col, Math.max(r.width, r.height) * 1.4); sparks(cx, cy, '#ffe6b0', 24, 220, 30);
     if (e.boss) { quake(16, 700); screenTint('rgba(255,240,220,.35)', 600); }
@@ -349,10 +355,13 @@
         { transform: `translate(-50%,-140%) scale(1) rotate(${tilt}deg)`, opacity: 1, offset: .72 },
         { transform: `translate(-50%,-200%) scale(.88) rotate(${tilt}deg)`, opacity: 0 }], 1300, { ease: 'cubic-bezier(.2,.7,.3,1)' });
       flashOn(tgt, isE ? 'rgba(255,255,255,.8)' : 'rgba(255,50,80,.75)');
+      sfx(isE ? 'hit' : 'hurt', n);
       if (!isE) { vignette(n); if (n >= 8) quake(Math.min(14, 4 + n / 2)); }
       return;
     }
     baseFloat(fid, txt, kind);
+    if (kind === 'guard') sfx(/shield/i.test(txt) ? 'shield' : 'clank');
+    else if (kind === 'heal' || kind === 'buff' || kind === 'status') sfx(kind === 'buff' && /revive|immune|evade|phase/i.test(txt) ? 'shield' : kind);
     if (!tgt) return;
     if (kind === 'guard') shield(tgt);
     else if (kind === 'heal') rise(tgt, 'rgb(109,255,168)', 12);
@@ -423,6 +432,8 @@
       ov.innerHTML = `<div class="d3-stage"><div class="d3-shadow"></div>${html}</div>${readHTML}`;
       const die = ov.querySelector('.d3');
       tumble(ov.querySelector('.d3-spin'), ov.querySelector('.d3-shadow'), dur);
+      sfx('rattle');
+      [[.5, 1], [.68, .6], [.82, .38], [.91, .22]].forEach(([p, v]) => setTimeout(() => window.SFX && SFX.play('clack', v), dur * p));
       setTimeout(() => { const c = ctr(die); burst(c.x, c.r.bottom - 6, 'rgba(255,255,255,.35)', 130); }, dur * .5);
       setTimeout(() => { ov.classList.add('settled'); onLand(die); }, dur);
       setTimeout(() => { ov.className = 'dice-ov'; ov.innerHTML = ''; res(); }, dur + hold);
@@ -436,6 +447,7 @@
     const kind = fear ? 'fear' : branch === 'p' ? 'lo' : 'hi', col = { fear: '#ff4d6d', lo: '#8fc4ff', hi: '#ffd27a' }[kind];
     return roll3d(ov, cube(face), read, G.fast ? 520 : 960, G.fast ? 320 : 640, die => {
       die.classList.add('landed', kind); die.parentNode.classList.add(kind);
+      sfx(kind === 'hi' ? 'landHi' : kind === 'lo' ? 'landLo' : 'landBad');
       const c = ctr(die); burst(c.x, c.y, col, 230);
       if (kind === 'hi') { sparks(c.x, c.y, '#ffe6a3', 18, 150); quake(4, 220); }
     });
@@ -447,10 +459,19 @@
     const good = r >= 11, col = good ? '#ffd27a' : '#ff4d6d';
     return roll3d(ov, d20html(r, 78), read, G.fast ? 600 : 1150, G.fast ? 380 : 1100, die => {
       die.classList.add('landed', good ? 'hi' : 'bad'); die.parentNode.classList.add(good ? 'hi' : 'bad');
+      sfx(good ? 'landHi' : 'landBad');
       const c = ctr(die); burst(c.x, c.y, col, 260); sparks(c.x, c.y, col, 20, 170);
       if (!good) { screenTint('rgba(255,40,80,.14)', 600); quake(6, 300); }
     });
   };
+
+  /* ---------- sound hooks on existing UI moments ---------- */
+  const wrap = (k, fn) => { const base = U[k]; U[k] = (...a) => { fn(...a); return base(...a); }; };
+  wrap('markNew', uids => uids.slice(0, 6).forEach((_, i) => setTimeout(() => sfx('draw'), i * 70)));
+  wrap('handoff', () => sfx('turn'));
+  wrap('showRewards', () => sfx('victory'));
+  wrap('showDefeat', () => sfx('defeat'));
+  document.addEventListener('click', e => { if (e.target.closest('.btn, .music-btn, .tab, .chip-btn')) sfx('click'); }, true);
 
   /* ---------- tilt + parallax ---------- */
   let raf = 0, mx = .5, my = .5, lastT = null;

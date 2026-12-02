@@ -451,6 +451,7 @@
         <div class="codex-foot">
           <label class="toggle"><input type="checkbox" data-act="fast" ${G.fast ? 'checked' : ''}> Fast animations</label>
           <label class="toggle vol">Music <input type="range" min="0" max="1" step="0.05" value="${window.Music ? Music.vol : .5}" oninput="Music.volume(+this.value)"></label>
+          <label class="toggle vol">Effects <input type="range" min="0" max="1" step="0.05" value="${window.SFX ? SFX.vol : .6}" oninput="SFX.volume(+this.value)"></label>
           <button class="btn sm ghost danger" data-act="abandon">Abandon this Ascent</button>
         </div>
       </article></div>`;
